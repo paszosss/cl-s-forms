@@ -391,8 +391,19 @@
 
     <div class="divider"></div>
 
+    <div class="section-title">Vídeo de apresentação</div>
+    <div class="section-sub">Requisito obrigatório: grave um vídeo curto explicando por que seu clã merece uma vaga na liga e poste no TikTok.</div>
+
+    <div class="field" id="f-video">
+      <label for="video">Link do vídeo no TikTok <span class="req">*</span></label>
+      <input type="text" id="video" placeholder="https://www.tiktok.com/@seuclã/video/..." autocomplete="off">
+      <div class="err">Cole o link do vídeo publicado no TikTok.</div>
+    </div>
+
+    <div class="divider"></div>
+
     <button type="submit" class="submit-btn" id="submitBtn">Selar Registro</button>
-    <div class="form-note">Cada cadastro cai automaticamente no canal de registros do Discord da liga.</div>
+    <div class="form-note">Cadastros sem o vídeo no TikTok não serão avaliados. Cada envio cai automaticamente no canal de registros do Discord da liga.</div>
   </form>
 
   <div class="panel success" id="successPanel">
@@ -454,7 +465,7 @@ addMemberRow();
 document.getElementById('addMember').addEventListener('click', () => addMemberRow());
 
 function clearErrors(){
-  ['f-nome','f-tag','f-capitao'].forEach(id => document.getElementById(id).classList.remove('invalid'));
+  ['f-nome','f-tag','f-capitao','f-video'].forEach(id => document.getElementById(id).classList.remove('invalid'));
 }
 
 function validate(){
@@ -463,9 +474,14 @@ function validate(){
   const nome = document.getElementById('nome').value.trim();
   const tag = document.getElementById('tag').value.trim();
   const capitao = document.getElementById('capitao').value.trim();
+  const video = document.getElementById('video').value.trim();
   if(!nome){ document.getElementById('f-nome').classList.add('invalid'); ok = false; }
   if(!tag){ document.getElementById('f-tag').classList.add('invalid'); ok = false; }
   if(!capitao){ document.getElementById('f-capitao').classList.add('invalid'); ok = false; }
+  if(!video || !video.toLowerCase().includes('tiktok.com')){
+    document.getElementById('f-video').classList.add('invalid');
+    ok = false;
+  }
   return ok;
 }
 
@@ -482,7 +498,8 @@ async function sendToDiscord(data){
       fields: [
         { name: 'Tag', value: data.tag || '—', inline: true },
         { name: 'Capitão', value: data.captain || '—', inline: true },
-        { name: 'Membros', value: membersText }
+        { name: 'Membros', value: membersText },
+        { name: 'Vídeo (TikTok)', value: data.video || '—' }
       ],
       footer: { text: 'Liga CDL · Cadastro de clãs' },
       timestamp: new Date().toISOString()
@@ -543,11 +560,27 @@ async function renderAdmin(){
       '<div class="meta">' +
         '<div><strong>Capitão:</strong> <span class="cap"></span></div>' +
         '<div><strong>Membros:</strong> <span class="mem"></span></div>' +
+        '<div class="vid"></div>' +
       '</div>';
     card.querySelector('.name').textContent = c.name;
     card.querySelector('.tag').textContent = c.tag ? ('· ' + c.tag) : '';
     card.querySelector('.cap').textContent = c.captain || '—';
     card.querySelector('.mem').textContent = membersText;
+    const vidDiv = card.querySelector('.vid');
+    vidDiv.innerHTML = '<strong>Vídeo:</strong> ';
+    if(c.video){
+      const a = document.createElement('a');
+      a.href = c.video;
+      a.target = '_blank';
+      a.rel = 'noopener noreferrer';
+      a.textContent = 'ver no TikTok';
+      a.style.color = 'var(--curse)';
+      vidDiv.appendChild(a);
+    } else {
+      const span = document.createElement('span');
+      span.textContent = '—';
+      vidDiv.appendChild(span);
+    }
     card.querySelector('.del').addEventListener('click', async () => {
       if(confirm('Remover "' + c.name + '" da lista?')){
         try{
@@ -568,9 +601,9 @@ function csvEscape(v){
 
 document.getElementById('exportCsv').addEventListener('click', async () => {
   const clans = await loadClans();
-  const rows = [['Nome do Clã','Tag','Capitão','Membros']];
+  const rows = [['Nome do Clã','Tag','Capitão','Membros','Vídeo TikTok']];
   clans.forEach(c => {
-    rows.push([c.name, c.tag, c.captain, (c.members||[]).filter(Boolean).join(' | ')]);
+    rows.push([c.name, c.tag, c.captain, (c.members||[]).filter(Boolean).join(' | '), c.video || '']);
   });
   const csv = rows.map(r => r.map(csvEscape).join(',')).join('\n');
   const blob = new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8;'});
@@ -603,10 +636,11 @@ document.getElementById('clanForm').addEventListener('submit', async (e) => {
   const name = document.getElementById('nome').value.trim();
   const tag = document.getElementById('tag').value.trim().toUpperCase();
   const captain = document.getElementById('capitao').value.trim();
+  const video = document.getElementById('video').value.trim();
   const members = Array.from(document.querySelectorAll('.member-row input')).map(i => i.value.trim()).filter(Boolean);
 
   const key = 'clan:' + Date.now() + '_' + Math.random().toString(36).slice(2,8);
-  const data = { name, tag, captain, members, createdAt: Date.now(), storageKey: key };
+  const data = { name, tag, captain, video, members, createdAt: Date.now(), storageKey: key };
 
   const discordResult = await sendToDiscord(data);
 
